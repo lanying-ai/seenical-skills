@@ -79,7 +79,7 @@ Unknown client-specific metadata can be ignored. Install a Skill with its
 directory URL, for example:
 
 ```text
-https://github.com/maxim-top/seenical-skills/tree/main/skills/seenical-api
+https://github.com/lanying-ai/seenical-skills/tree/main/skills/seenical-api
 ```
 
 No product or tenant configuration is stored here.
@@ -114,7 +114,9 @@ again after a template or configuration update.
 
 `templates/writing/` is a packaging input. Keep it out of the installable
 manifest. Connector reads the entry, five references and two Python helpers
-only from a validated revision of `maxim-top/seenical-skills@main`. Review
+only from a validated revision of the configured repository on `main`.
+New deployments use `lanying-ai/seenical-skills`. Existing deployments can
+continue using `maxim-top/seenical-skills`. Review
 scripts before merging. They run on the user's machine and may access local
 credentials. Never include tenant settings, credentials or generated bundles.
 Console fills `{{skill_id}}`, `{{description}}` and `{{skill_name}}`, supplies
