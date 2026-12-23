@@ -2,7 +2,7 @@
 
 ## 首次接入
 
-先看当前项目、宿主提供的工具和已安装的技能，只检查本次任务需要的能力。已有配置直接复用，缺哪一项就说明该项的设置方法，继续完成可独立进行的工作。
+先看当前项目、宿主提供的工具和已安装的技能，只检查本次任务需要的能力。涉及 Seenical API 时先按[鉴权与用户引导](materials.md#seenical-api-鉴权与用户引导)处理，未经用户选择不降级为本地任务。
 
 | 本次需要 | 可用入口 | 缺少时 |
 | --- | --- | --- |
@@ -18,7 +18,7 @@
 
 - 已打开明确的站点仓库时，先核对仓库根、去掉凭据的远端所有者和仓库名、当前分支、工作区与暂存区。纯本地查询、写作和本体维护可离线完成。区分本地草稿、已提交内容和经核实的线上版本。
 - 查询站点或部署结果时，在本包根目录执行 `python3 scripts/prepare-materials.py --list-sites`，只读查询当前 App，不下载资料。也可用已核实属于同一 App 的宿主工具 `seenical.site.list`（无参数）。站点列表为空或鉴权失败时，不自动换 App 或建站。
-- 本地 API Token 失效时，请用户在「技能中心 → 鉴权」为同一 App 生成新 Token，并在本机更新实际生效的 `SEENICAL_ADMIN_TOKEN`。运行时环境变量优先，否则更新对应下载包根目录的 `.env`。网页生成不会自动更新本机。不要在聊天中索取 Token。用户确认更新后重试原查询，不重复发布或自动刷新资料。
+- 使用写作包查询时按本包配置验证，使用 API 技能时按该技能的配置验证。不要跨技能复制凭据或因重试而重复发布。
 - 先读取本包 `references/output-config.json`。若 `targets` 为空，可按用户明确指定的站点和仓库核实目标。用户指定站点名称时，用站点列表中的 `name` 匹配，再核对 `site_id` 和仓库；重名时请用户选择。直接按[同步与发布](publishing.md)管理目录，无需绑定 LOOP，不运行依赖目标配置的 `update-navigation.py`。未明确发布目标时保留本地稿。
 - 使用包内发布目标时，将所选目标的 `site_id`、`repository` 与当前 App 的站点列表及项目远端核对。比对发布方式时，将旧站的 `commit_type: commit` 视为 `branch`，不改写站点配置。唯一匹配且符合用户意图时直接复用。多个目标仅询问有歧义的选项，目标不可用（`available: false`）或配置冲突时暂停该目标的发布，核实 Console 设置并重新下载，不能当作未绑定处理。
 - 用 `site_id` 与 `github_url` 对应目标，核对 `github_base_branch`、`github_base_dir`、`language`、`site_ready_languages`、`commit_type` 和站点网址。核实 GitHub 默认分支、实际工作流及权限。缺字段不猜，尤其不要默认分支叫 main。身份、仓库或语言有多个合理候选时，只请用户选择有歧义的一项。
@@ -66,7 +66,7 @@
 ## LOOP 联动
 
 - **定位**　通过同一 App 已授权的 `seenical-api` 或宿主工具查 `seenical.plan.list`。按用户指定对象或本包 `material-source.json` 的 `task_id` 定位，核对 Agent、站点、语言、栏目。重名不猜。指定其他 LOOP 时不沿用原包的资料和发布目标。用 API Skill 前核对当前认证 App 与本包一致，无法核实时不跨包操作。仅查配置无需获取资料或运行计划。
-- **按最新规则写**　为 LOOP 新写、续写或改稿前重读主题、`article_prompt`、语言和篇幅。`article_prompt` 为空白时按 seenical-api 的 `references/content.md` 中 Effective writing rules 识别旧版独立标记段。只用提取的规则，不用主题、会话上下文或旧快照。若无法核实，说明限制。`keywords` 是标题池。线上配置变化不自动切换资料或发布目标。无法读取时说明未核实，可按本地资料试写，不声称已按最新规则执行。不指定也未绑定 LOOP 时保留原有离线流程。
+- **按最新规则写**　为 LOOP 新写、续写或改稿前重读主题、`article_prompt`、语言和篇幅。`article_prompt` 为空白时按 seenical-api 的 `references/content.md` 中 Effective writing rules 识别旧版独立标记段。只用提取的规则，不用主题、会话上下文或旧快照。若无法核实，说明限制。`keywords` 是标题池。线上配置变化不自动切换资料或发布目标。无法读取时说明未核实，用户选择离线后才可按本地资料试写，不声称已按最新规则执行。不指定也未绑定 LOOP 时保留原有离线流程。
 - **试写转计划**　提取可复用的结构和文风，不带入私有原文和单篇事实。查重后核对主题、Agent、站点、写作和发布语言、栏目、授权资料、每轮篇数、执行间隔、自动发布或人工审核。经授权调用 `seenical.plan.create` 或只更新指定字段。仅创建用 `run_immediately: false`、`cycle_type: "none"`、`auto_deploy: "off"`。创建后按返回 ID 回读。仅复用已核实且获准的 `reference_document_ids`，本地文件不会自动上传。创建计划不代表已复制会话或建立 IM 子会话。
 - **资料范围**　绑定会话的 LOOP 后续运行跟随会话资料，在 Console 管理，不能用计划字段或 `[]` 覆盖。未绑定的 LOOP 省略 `reference_document_ids` 即保留原值，替换时传完整授权列表，明确要求清空才传 `[]`。开启周期、恢复调度或立即运行前，重新读取计划并逐项核对授权资料 ID，即使 `revision` 没变也要核对。范围变化或不明时停下确认。已有批次沿用快照，本地副本需另行同步。
 - **批次资料核验**　计划中的 ID 不能证明索引就绪。指定资料必须参与且状态不明时，先在 Console 确认。启动、重试及审稿时，用 `seenical.plan_runs.list` 按 `task_run_id` 核对，完成后复查。仅开启调度不能断言已有批次。私下解析 `material_input_snapshot`。用本次运行或重试前确认的资料 ID 核对 `requested_reference_document_ids`（包括空列表），再对比启动时可用的 `reference_document_ids`。即使跳过数为零，也要说明新增、缺失或替换的资料。审稿时找不到该批次的授权范围就标明未核实，不用当前计划反推。结合 `material_skipped_count`、`material_used_count` 检查后续遗漏。即使成功也要说明跳过数量和可能影响。快照或计数缺失、截断或矛盾时标明未核实项。不展示原始快照，不凭计数断言逐篇引用，不擅自重跑或调整发布。

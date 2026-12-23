@@ -75,6 +75,23 @@ class WritingTemplateTest(unittest.TestCase):
                         main()
                 self.assertEqual(1, request.call_count)
 
+    def test_site_authentication_is_distinct_from_permission_and_network_errors(self):
+        helpers = runpy.run_path(str(TEMPLATE / "scripts/prepare-materials.py"))
+        with patch("urllib.request.build_opener") as opener:
+            api = helpers["Api"]("https://example.invalid", "test-secret", "app")
+            request = opener.return_value.open
+            for code in (1000, 1001):
+                request.return_value.__enter__.return_value.read.return_value = json.dumps({
+                    "code": code, "message": "test-secret"
+                }).encode()
+                with self.assertRaises(helpers["PreparationError"]) as error:
+                    api.list_sites()
+                self.assertEqual(isinstance(error.exception, helpers["AuthenticationError"]), code == 1000)
+                self.assertNotIn("test-secret", str(error.exception))
+            request.side_effect = TimeoutError()
+            with self.assertRaises(TimeoutError):
+                api.list_sites()
+
     def test_entry_links_exist_after_packaging(self):
         entry = (TEMPLATE / "SKILL.md.template").read_text()
         self.assertEqual({"skill_id", "description", "skill_name"}, set(re.findall(r"{{(.*?)}}", entry)))

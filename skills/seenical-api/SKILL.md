@@ -73,9 +73,26 @@ authenticated execution modes:
    file or repository. Treat Butler responses as successful only when the JSON
    envelope has `code: 200`; the business result is under `data`.
 
-If neither mode is available, explain which environment variables or host
-runtime are missing and stop before execution. Do not use an endpoint or field
-that is absent from the selected Tool contract.
+If local HTTP credentials are unavailable, pause the API step and offer the choices below.
+For a missing hosted session, restore the host login. Never use an undeclared endpoint or field.
+
+## Seenical API 鉴权与用户引导
+
+纯本地任务不检查或提醒配置 API Token。首次需要 Seenical API 时，优先使用已授权的宿主工具，否则让实际执行请求的技能通过其适配器或脚本检查鉴权。用任务所需的只读查询验证，不用写操作试探。GitHub 授权和匿名 MCP 查询不使用此 Token。
+
+Token 缺失、失效或过期时，立即说明哪一步需要 Token，保留原任务并询问用户，等用户选择。Butler 返回 `code: 1000` 时也要核对产品是否匹配。网络故障、权限不足或原因不明时如实说明，不推断 Token 过期。
+
+1. 现在配置 API Token（推荐）
+2. 使用本地资料继续，接受线上信息未经核实的限制
+3. 暂停当前任务
+
+仅在用户明确选择离线后，才用已获准的本地资料继续可独立完成的部分。本次任务不再请求联网或重复提醒，列明未核实和未执行的事项。没有可用资料或必须联网时保留进度并暂停。
+
+选择配置时，引导用户在「知见控制台 → 技能中心 → 鉴权」为当前产品生成 Token。使用下载包时，给出发起请求的技能根目录下 `.env` 的实际绝对路径。文件不存在时才从同目录的 `.env.example` 以不覆盖方式创建，模板缺失时不要猜配置。让用户在本机自行填写 `SEENICAL_ADMIN_TOKEN`，已设置的环境变量优先。不要求用户在聊天中发送 Token。不查看凭据文件内容，不输出、记录、提交或跨技能复制 Token，不覆盖已有配置。
+
+等待用户回复“已配置”或“继续”，重新验证鉴权后从受阻处继续，无需重述需求。保留原有授权边界，写入结果不明时先回读，不重复运行或发布。
+
+Console 下载包使用本技能的 `scripts/seenical-request.sh`。直接使用技能源码时没有此适配器，说明只使用上面的三个环境变量，不创建不会被读取的 `.env`。
 
 ## Choosing a tool
 

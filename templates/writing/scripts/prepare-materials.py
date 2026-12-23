@@ -19,6 +19,10 @@ class PreparationError(Exception):
     pass
 
 
+class AuthenticationError(PreparationError):
+    pass
+
+
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         raise PreparationError("Redirect refused; check your configured API address.")
@@ -110,6 +114,9 @@ class Api:
         if len(raw) > 4 * 1024 * 1024:
             raise PreparationError("Response is too large.")
         payload = json.loads(raw)
+        if payload.get("code") == 1000:
+            raise AuthenticationError("Seenical API 鉴权失败，请核对当前产品和 Token。"
+                                      " / Seenical API authentication failed. Check the App and Token.")
         if payload.get("code") != 200 or not isinstance(payload.get("data"), dict):
             # Raw server errors may contain internal data. Do not print them.
             raise PreparationError("Request failed. Check access, App and conversation availability.")
@@ -338,6 +345,7 @@ def prepare(api, config, root):
                                        ". Preserve it and choose a separate workspace; nothing was downloaded.")
     config_path = safe_path(root, "seenical-workspace.json")
     previous = {doc["path"]: doc for doc in (old or {}).get("documents", [])}
+    auth_error = None
     failed = 0
     for doc in manifest["documents"]:
         relative = doc["path"]
@@ -350,7 +358,9 @@ def prepare(api, config, root):
             print("Preserved existing or locally changed path:", relative)
             failed += 1
             continue
-        if not doc.get("available"):
+        if auth_error or not doc.get("available"):
+            if auth_error and prior.get("sha256"):
+                doc["sha256"] = prior["sha256"]
             failed += 1
             continue
         try:
@@ -359,7 +369,9 @@ def prepare(api, config, root):
             api.download(ticket, target)
             doc["sha256"] = digest(target)
             doc["local_status"] = "ready"
-        except (PreparationError, urllib.error.URLError, OSError, ValueError, KeyError):
+        except (PreparationError, urllib.error.URLError, OSError, ValueError, KeyError) as exc:
+            if isinstance(exc, AuthenticationError):
+                auth_error = exc
             # Keep any original file, but never label stale/failed data as current.
             if prior.get("sha256"):
                 doc["sha256"] = prior["sha256"]
@@ -367,6 +379,8 @@ def prepare(api, config, root):
             failed += 1
     write_json(config_path, workspace_identity(config))
     save_download_record(root, manifest)
+    if auth_error:
+        raise auth_error
     print("Materials: {} ready, {} need attention.".format(
         len(manifest["documents"]) - failed, failed))
     if not failed:

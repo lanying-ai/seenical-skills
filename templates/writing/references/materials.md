@@ -39,23 +39,34 @@ An explicit --workspace overrides the default for that invocation; keep passing 
 - 刷新失败时即使部分文件已下载，也不使用这批副本。原文不可读或指定版本尚未同步时，说明缺口，暂停依赖它的修改，不用旧版替代。
 - 只刷新时到此为止，不查站点、本体或 LOOP。用户还要求检查、写稿或维护本体时，即使没有旧清单，也用已核实的原文[核对事实和影响](ontology.md#资料与本体联动)。
 
-## 首次凭据配置 / Credential setup
+## Seenical API 鉴权与用户引导
 
-本技能首次下载或主动更新资料前需要有效的 Seenical API Token；已准备的本地资料无需 Token。配置适用于本技能，不代表其他技能已配置；Token 到期或撤销后，联网前需更换。
+纯本地任务不检查或提醒配置 API Token。首次需要 Seenical API 时，优先使用已授权的宿主工具，否则让实际执行请求的技能通过其适配器或脚本检查鉴权。用任务所需的只读查询验证，不用写操作试探。GitHub 授权和匿名 MCP 查询不使用此 Token。
 
-1. 在 Seenical「技能中心 → 鉴权」中生成并复制 Token。
-2. 在与 SKILL.md 同级的技能根目录：已有 .env 就编辑该文件；否则复制 .env.example 为 .env；两者都没有时，用文本编辑器创建 .env。不要覆盖已有配置。
-3. 在文本编辑器中填写 SEENICAL_ADMIN_TOKEN，其他配置保持不变。也可使用运行时环境变量，其优先级高于 .env。
-4. 保存后回到聊天回复“继续”。脚本会自动读取，不需要发送 Token 或解释配置位置；AI 重试原命令，不自动添加 --refresh。
+Token 缺失、失效或过期时，立即说明哪一步需要 Token，保留原任务并询问用户，等用户选择。Butler 返回 `code: 1000` 时也要核对产品是否匹配。网络故障、权限不足或原因不明时如实说明，不推断 Token 过期。
 
-网页生成 Token 不等于已配置到电脑。选择“写入离线包”时，包内已有明文 .env，无需再次填写。不要将凭据发到聊天、分享或上传仓库；本地明文文件不代表 AI 工具无法访问。
+1. 现在配置 API Token（推荐）
+2. 使用本地资料继续，接受线上信息未经核实的限制
+3. 暂停当前任务
 
-A valid Seenical API Token is needed only for this Skill's first download or explicit refresh, not for prepared local materials. Setup is per Skill; replace expired or revoked Tokens before online operations.
+仅在用户明确选择离线后，才用已获准的本地资料继续可独立完成的部分。本次任务不再请求联网或重复提醒，列明未核实和未执行的事项。没有可用资料或必须联网时保留进度并暂停。
+
+选择配置时，引导用户在「知见控制台 → 技能中心 → 鉴权」为当前产品生成 Token。使用下载包时，给出发起请求的技能根目录下 `.env` 的实际绝对路径。文件不存在时才从同目录的 `.env.example` 以不覆盖方式创建，模板缺失时不要猜配置。让用户在本机自行填写 `SEENICAL_ADMIN_TOKEN`，已设置的环境变量优先。不要求用户在聊天中发送 Token。不查看凭据文件内容，不输出、记录、提交或跨技能复制 Token，不覆盖已有配置。
+
+等待用户回复“已配置”或“继续”，重新验证鉴权后从受阻处继续，无需重述需求。保留原有授权边界，写入结果不明时先回读，不重复运行或发布。
+
+本包的资料下载和站点查询由 `scripts/prepare-materials.py` 读取配置。管理 LOOP 等 API 操作用同一产品的 `seenical-api` 技能及其配置。已准备的本地资料不需要 Token。重新验证时沿用原参数，不自动添加 `--refresh`。
+
+首次从 Seenical 下载资料途中因鉴权失败中断，重新配置后若原命令提示 “Local materials need attention” 且未联网，说明新凭据尚未验证，不再要求配置。先询问是否在原目录刷新该技能当前范围的全部资料。仅在用户明确同意后保留原参数（含指定的 --workspace），追加 --refresh 执行一次。保留本地修改，成功后仅用校验通过的 Reference 继续原任务，失败则暂停。离线、本地仓库或仅授权部分文件时不刷新。
+
+For site lookup, initial download or explicit refresh, let the Skill check access. If credentials are missing or rejected, ask whether to configure now, use verified local files with online facts unconfirmed, or pause. Wait for the choice. Do not prompt for local-only work or infer expiry from a network failure.
 
 1. Generate and copy a Token in Seenical Skill Center → Authentication.
-2. In the Skill root beside SKILL.md, edit .env if it exists. Otherwise copy .env.example to .env, or create .env in a text editor if neither exists. Do not replace existing settings.
+2. After the user chooses setup, provide the absolute path to this Skill's .env beside SKILL.md. Only if absent, create it from the bundled .env.example without overwriting any file.
 3. Set SEENICAL_ADMIN_TOKEN in the editor, leaving other settings unchanged. Process environment variables are also supported and take precedence over .env.
-4. Save and reply 'continue'. The script loads credentials automatically; do not send the Token or explain its location. The AI retries the same command without automatically adding --refresh.
+4. Wait for confirmation, then recheck access and resume the task without automatically adding --refresh. Never ask for the Token in chat.
+
+If authentication interrupted the first Seenical download and the original command reports “Local materials need attention” without a network request after setup, the new credentials are still unverified. Do not ask for credentials again. Ask to refresh all references in this Skill’s current scope in the same directory. Only with explicit consent, keep the original arguments (including any --workspace) and append --refresh once. Preserve edits, resume with verified Reference paths on success, and pause on failure. Never refresh offline, in repository mode or with approval for only some files.
 
 Generating a Token in the browser does not configure your computer. 'Include in offline bundle' already provides a plaintext .env; no further entry is needed. Never send credentials in chat, share them or upload them to a repository. A local plaintext file is not protected from tools with file access.
 
