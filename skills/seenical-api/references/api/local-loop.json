@@ -2,11 +2,46 @@
   "schema_version": 1,
   "tools": [
     {
+      "tool_id": "seenical.plan.create", "version": 1,
+      "description": "Local HTTP only. Create without running or scheduling. Include a chat model only if requested. Enable a cycle separately after readback.",
+      "risk": "write",
+      "parameters": {"type": "object", "properties": {
+        "loop_model": {"type": "object", "properties": {"vendor": {"type": "string", "minLength": 1}, "model": {"type": "string", "minLength": 1}}, "required": ["vendor", "model"], "additionalProperties": false},
+        "name": {"type": "string"},
+        "prompt": {"type": "string"},
+        "chatbot_id": {"type": "string"},
+        "note": {"type": "string"},
+        "article_prompt": {"type": "string"},
+        "reference_document_ids": {"type": "array", "maxItems": 500, "items": {"type": "string"}},
+        "publish_language": {"type": "string", "enum": ["auto", "zh-hans", "zh-hant", "en", "ja"]},
+        "article_language": {"type": "string", "enum": ["auto", "zh-hans", "zh-hant", "en", "ja"]},
+        "keywords": {"type": "string"},
+        "word_count_min": {"type": "integer"},
+        "word_count_max": {"type": "integer"},
+        "image_count": {"type": "integer"},
+        "article_count": {"type": "integer"},
+        "cycle_type": {"type": "string", "enum": ["none"]},
+        "cycle_interval": {"type": "integer"},
+        "title_reuse": {"type": "string", "enum": ["on", "off"]},
+        "site_id_list": {"type": "array", "items": {"type": "string"}},
+        "target_dir": {"type": "string"},
+        "commit_type": {"type": "string", "enum": ["branch", "pull_request"]},
+        "target_summary_dir": {"type": "string"},
+        "embedding_condition": {"type": "object"},
+        "auto_deploy": {"type": "string", "enum": ["on", "off"]},
+        "run_immediately": {"type": "boolean", "enum": [false]}
+      }, "required": ["name", "prompt", "chatbot_id", "run_immediately"], "additionalProperties": false},
+      "request": {"method": "POST", "path": "/app/grow_ai/create_task", "arguments": "body"},
+      "result_fields": ["id", "task_id", "status"]
+    },
+    {
       "tool_id": "seenical.plan.update", "version": 1,
-      "description": "Local HTTP only. Check the original preferences, titles or publication settings when editing one Loop. Send each kind of change separately.",
+      "description": "Local HTTP only. Check the original model and revision, preferences, titles or publication settings when editing one Loop. Send each kind of change separately.",
       "risk": "write",
       "parameters": {"type": "object", "properties": {
         "task_id": {"type": "string"},
+        "loop_model": {"type": "object", "properties": {"vendor": {"type": "string", "minLength": 1}, "model": {"type": "string", "minLength": 1}}, "required": ["vendor", "model"], "additionalProperties": false},
+        "expected_plan_revision": {"type": "integer", "minimum": 0},
         "article_prompt": {"type": "string", "maxLength": 5000},
         "expected_article_prompt": {"type": "string", "maxLength": 5000, "description": "Previous nonblank article_prompt verbatim, otherwise the extracted legacy rules from content.md or an empty string."},
         "keywords": {"type": "string", "description": "Complete updated text pool, one title per line."},
@@ -41,7 +76,8 @@
          ]},
          "then": {"properties": {"expected_publication": {"required": ["revision"]}}},
          "else": {"properties": {"expected_publication": {"properties": {"revision": false}}}},
-         "properties": {"keywords": false, "expected_keywords": false, "article_prompt": false, "expected_article_prompt": false}}
+         "properties": {"keywords": false, "expected_keywords": false, "article_prompt": false, "expected_article_prompt": false, "loop_model": false, "expected_plan_revision": false}},
+        {"required": ["task_id", "loop_model", "expected_plan_revision"], "maxProperties": 3}
       ], "additionalProperties": false},
       "request": {"method": "POST", "path": "/app/grow_ai/configure_task", "arguments": "body"},
       "result_fields": ["id", "changed_fields"]

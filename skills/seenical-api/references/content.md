@@ -8,18 +8,54 @@ execution for compatibility, so omission is not equivalent to `false`.
 
 - Use `seenical.plan.list` to resolve the same App, Agent, plan ID, site,
   language and directory. Use `content.json` for general operations and
-  `local-loop.json` for the guarded edits, immediate runs and private downloads below. Keep local
+  `local-loop.json` for all local plan creation, guarded edits, immediate runs
+  and private downloads below. Keep local
   drafting independent of remote execution. If direct access is unavailable,
   keep the draft and say which online step remains outstanding.
 - **Create from a sample.** Extract reusable writing rules, separate the
-  topic and titles, verify authorized material IDs, count, delivery and site.
-  For setup only send `run_immediately: false`, `cycle_type: "none"` and
-  `auto_deploy: "off"`. A site binding alone can default to automatic
+  topic and titles, verify the model, authorized material IDs, count, delivery and site.
+  Always create with `run_immediately: false` and `cycle_type: "none"`.
+  For setup only send `auto_deploy: "off"`. A site binding alone can default to automatic
   publication. Use explicit article and destination languages when known.
   A new plan ID alone does not confirm a linked conversation or inherited
   sources. Reuse verified `reference_document_ids` only within the authorized
   App and Agent. Local documents do not become server inputs automatically.
   Read back the returned ID and settings before any separate action.
+- **Loop generation model.** A saved `loop_model` pair pins this Loop only.
+  An empty or absent choice on an existing plan follows its Agent. Check
+  `seenical.agent.list` for the Agent's preset and OpenClaw binding. OpenClaw
+  follows its Agent only. Never change the shared Agent or local Codex model.
+  Use the same App's `seenical.model.list` (Butler's `data` array) for choices.
+  Require one exact `{vendor, model}` match among all `type: "chat"` rows.
+  Reject hidden or disabled rows and explicit `enabled: false` or `available: false`.
+  Clarify ambiguous names. Never guess IDs, substitute a model or write on inquiry.
+  Model and Agent lookups need `agents:read`, plan lookup needs `plans:read`
+  and saving needs `plans:write`.
+- **Select or switch.** Use direct HTTP per `local-loop.json` only with
+  authorization. Include the requested `loop_model` in the initial
+  `seenical.plan.create`. If unspecified, omit
+  the field. New regular Seenical Loops pin the Agent's current model by
+  default. Stop if asked to pin an OpenClaw model. On `seenical.plan.update`
+  send only `task_id`, the chosen
+  `loop_model` pair and `expected_plan_revision` copied from the reviewed
+  numeric `revision`, including 0. Never send null, an empty pair or a model
+  on unrelated edits. Leave scheduling and publication unchanged. Read back
+  the plan ID and model. On conflict, uncertain outcome or mismatch re-read
+  and confirm any changed scope. Never replay blindly or drop the guard.
+- **Verify the batch.** Before running, enabling a cycle or resuming, use
+  `chatbot_id` and `loop_model` from the latest plan. For an existing batch
+  or retry use both fields from its private `material_input_snapshot` instead.
+  A valid snapshot without a pinned model follows its Agent. Report missing
+  evidence as unknown. Never infer the original model from today's plan.
+  On retry, skip only the model and OpenClaw checks when the failed run's
+  own counters confirm `start_from == article_count > 0`. Packaging uses the
+  saved articles and may trigger automatic publication. Keep all retry,
+  material and publication checks below. In all other cases (including missing
+  counters), verify a pinned model by refreshing `seenical.agent.list` for
+  that Agent and checking the current model catalog. If `openclaw_id` is
+  nonempty, the model is unavailable or either check is inconclusive, stop
+  before dispatch or scheduling and explain why. Never change the binding
+  or clear the model. A different model requires a separately authorized new run.
 - **Site publication.** Check the target `SUMMARY.md` in Git blob bytes for
   every site, including custom repositories, subdirectories and sites with
   no index or no sources in that language. Check the final candidate after

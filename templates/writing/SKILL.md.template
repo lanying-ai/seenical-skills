@@ -33,7 +33,7 @@ description: {{description}}
 | 刷新资料、核对知识库变化、用新增或修改的资料更新本体或写稿 | 先按[资料变化核对](references/materials.md#资料变化核对)确定可用原文。只刷新时报告变化。需要核对事实或联改时按[资料与本体联动](references/ontology.md#资料与本体联动)处理。 |
 | 续稿、保留旧稿、比较或恢复版本 | 按[草稿定位与恢复](references/workspace.md#草稿定位与恢复)核对原稿和后续改动。恢复默认留在本地。 |
 | 看网站效果、预览选定草稿 | 按[本地预览](references/publishing.md#本地预览)在独立副本中查看，不触发线上预览或发布。 |
-| 按试写创建、配置或运行 LOOP，重试生成，同步指定 LOOP 习惯 | 按[LOOP 联动](references/workspace.md#loop-联动)处理。普通试写、改稿不启动任务、不回写。 |
+| 按试写创建、配置或运行 LOOP，查看可用模型、指定或切换 LOOP 生成模型，重试生成，同步指定 LOOP 习惯 | 按[LOOP 联动](references/workspace.md#loop-联动)处理。普通试写、改稿不启动任务、不回写。 |
 | 导入 CSV、批量选题、给多个 LOOP 分发标题 | 按[选题与分发](references/writing.md#选题与分发)核对本体、原文和标题池。 |
 | 审核指定的本地文章或已下载的原稿 | 按[逐篇审稿](references/writing.md#逐篇审稿)只读核对全文，说明依据和缺口，不自动联网或改稿。 |
 | 查 LOOP 结果、从线上批次审稿或选发 | 按[审核 LOOP 稿件](references/publishing.md#审核-loop-稿件)提取原稿，在本地选稿并复核本体。 |

@@ -15,20 +15,44 @@ class LocalLoopTest(unittest.TestCase):
         local = {tool["tool_id"]: tool for tool in
                  json.loads((API / "references/api/local-loop.json").read_text())["tools"]}
 
+        create = local["seenical.plan.create"]
+        original = hosted["seenical.plan.create"]
+        self.assertEqual(original["request"], create["request"])
+        self.assertEqual(original["parameters"]["required"], create["parameters"]["required"])
+        self.assertFalse(create["parameters"]["additionalProperties"])
+        base = {name: {k: v for k, v in spec.items() if k != "description"}
+                for name, spec in original["parameters"]["properties"].items()}
+        local_fields = create["parameters"]["properties"].copy()
+        choice = local_fields.pop("loop_model")
+        self.assertEqual(["none", "cycle"], base.pop("cycle_type")["enum"])
+        self.assertEqual(["none"], local_fields.pop("cycle_type")["enum"])
+        self.assertEqual(base, local_fields)
+        self.assertEqual({"vendor", "model"}, set(choice["required"]))
+        self.assertFalse(choice["additionalProperties"])
+
         update = local["seenical.plan.update"]
         self.assertEqual(hosted["seenical.plan.update"]["request"], update["request"])
         fields = {"task_id", "article_prompt", "expected_article_prompt"}
         titles = {"task_id", "keywords", "expected_keywords"}
         params = update["parameters"]
+        self.assertIn("cycle", params["properties"]["cycle_type"]["enum"])
         publication = {"task_id", "expected_publication"}
-        self.assertEqual([fields, titles, publication], [set(option["required"]) for option in params["oneOf"]])
-        for option in params["oneOf"][:2]:
+        model = {"task_id", "loop_model", "expected_plan_revision"}
+        self.assertEqual([fields, titles, publication, model], [set(option["required"]) for option in params["oneOf"]])
+        self.assertEqual(choice, params["properties"]["loop_model"])
+        self.assertEqual({"type": "integer", "minimum": 0}, params["properties"]["expected_plan_revision"])
+        for option in params["oneOf"]:
+            if "expected_publication" in option["required"]:
+                continue
             self.assertEqual(3, option["maxProperties"])
         expected = params["properties"]["expected_publication"]
         self.assertEqual({"auto_deploy", "site_id_list", "target_dir", "publish_language"}, set(expected["required"]))
         self.assertFalse(expected["additionalProperties"])
         self.assertEqual(0, expected["properties"]["revision"]["minimum"])
         cycle = params["oneOf"][2]
+        for key in ("loop_model", "expected_plan_revision"):
+            self.assertFalse(cycle["properties"][key])
+            self.assertNotIn(key, hosted["seenical.plan.update"]["parameters"]["properties"])
         checks = cycle["if"]["anyOf"]
         self.assertEqual(["cycle_type", "article_language", "publish_language"],
                          [check["required"][0] for check in checks])
