@@ -64,7 +64,24 @@ execution for compatibility, so omission is not equivalent to `false`.
   Count all eligible facts in the publication language locally as a list of `source`,
   localized `name` (fallback string ID), localized `aliases` (default `[]`) and
   `facts` using Python `len(json.dumps(catalog, ensure_ascii=False))` with default
-  spacing. Above 2700 the whole list is omitted. Names alone cannot substantiate a price.
+  spacing. Up to and including 2700 characters, all eligible facts are supplied.
+  Above 2700, check each original queued title separately. Older workers omit
+  all facts on overflow. Verify worker support before relying on title selection.
+  Require a publication-language page. Match entities whose page declares
+  `facts` or whose type is `Offer`. For untyped legacy entries only, also match
+  sources under `<language>/pricing/`. Skip explicitly typed navigation-only
+  questions and articles even in that directory. Mark plans
+  as `Offer` when maintaining the index, even if only a URL is available. A matched
+  URL-only offer counts as missing evidence. Never fetch that URL for facts.
+  Use full publication-language names for every comparison party in proposed
+  titles. Only explicit localized `name` and verified `aliases` can match. Ignore
+  fallback display IDs. Match literally (trim labels, casefold both,
+  do not split ASCII letters, digits or underscores). Prefer the longer enclosing
+  label. Count each entity once in index order. If no match, ambiguous or crossing
+  matches, a known match without valid facts, or the selected list still exceeds
+  2700, no facts are supplied. Never truncate facts or drop conditions to fit.
+  Overflow keeps `facts_incomplete` even with matches. Directory names alone
+  cannot substantiate a price. Verify every required party and condition yourself.
   Hold unverified pricing titles. Do not dispatch them or enable, resume or
   start a plan containing them. Report affected titles in active plans without
   pausing or rerunning them. Never rewrite a pool or migrate an index without
