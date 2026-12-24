@@ -132,7 +132,7 @@ execution for compatibility, so omission is not equivalent to `false`.
   changes, stop and report it. Re-read and confirm any changed scope before
   proceeding. Never drop the guard or blindly retry a run with an unknown outcome.
 - **Check run materials.** After starting or retrying a run and when reviewing
-  results, match the exact `task_run_id` in `seenical.plan_runs.list`. Scheduling
+  online results, match the exact `task_run_id` in `seenical.plan_runs.list`. Scheduling
   alone creates no evidence of a run. Recheck at completion. Privately parse
   `material_input_snapshot`. Compare `requested_reference_document_ids` with
   the IDs authorized before that run or retry (including an empty selection),
@@ -205,8 +205,11 @@ execution for compatibility, so omission is not equivalent to `false`.
   `keywords`; wrap to zero at the end. With reuse off, used titles are
   skipped. If a requested next title cannot be verified, explain before
   editing. Never reset progress or change reuse to force a result.
-- **Review.** Resolve the run through `seenical.plan_runs.list` and files
-  through `seenical.plan_run.results`. Summaries are excerpts. For full text
+- **Review.** For local text review alone, skip online calls and preparation
+  that could trigger downloads. Report missing sources and continue offline.
+  Do not infer which version the run used. For online batch review, resolve
+  the run through `seenical.plan_runs.list` and files through
+  `seenical.plan_run.results`. Summaries are excerpts. For full text
   use local `seenical.plan_run.download` with that run ID. Capture the Butler
   response privately (including adapter stdout). Verify `code: 200`, then
   fetch `data.location` over HTTPS
@@ -216,6 +219,19 @@ execution for compatibility, so omission is not equivalent to `false`.
   files by exact name in a private temporary directory. Reject duplicate,
   absolute, traversing or linked entries. Do not execute archive contents.
   Missing files remain unreviewed. Keep drafts outside the site repository.
+  Follow the writing Skill's `writing.md` for each selected text. Check every
+  confirmed question or user requirement. Never infer the original question
+  from a generated title, current queue or result order. If unknown, mark
+  coverage unverified. Still check [applicable sources](knowledge-bases.md)
+  and distinguish run-time evidence from current publication facts. Recalculate
+  subtotals and totals and compare conclusions across summaries, opening,
+  body, tables and FAQs. Report issues with evidence. Do not publish articles
+  with unresolved conflicts over key facts, calculation errors or unanswered
+  key questions. Hold articles with unsupported claims that affect reader
+  decisions until the claims are verified or, with authorization, corrected
+  or removed. Explicit uncertainty is acceptable. Hold any batch or preview
+  containing a blocked article. Never split a batch without authorization.
+  Review alone never edits or publishes.
   Partial selections and local edits must use the writing Skill's Git flow,
   never publish, discard or redeploy the original batch to apply them.
 
