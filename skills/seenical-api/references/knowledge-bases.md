@@ -26,6 +26,12 @@ Use `seenical.knowledge.documents.list` only to verify server documents and
 import does not prove the local original or site is up to date.
 
 For a refresh alone, report the result and any verifiable changes, then stop.
+Same-name uploads can coexist. For fact checks, compare relevant authorized
+originals, including unchanged ones. Identify them by library and document ID
+or relative path. Use scope, effective dates or confirmed supersession, never
+filename, ID order, upload time, hash or retrieval rank alone. Report unresolved
+differences and hold affected edits and publication. Do not remove old copies.
+
 For requested comparisons, writing or ontology maintenance, follow the writing
 Skill's `ontology.md` using authorized originals. Review changes and
 unverified evidence incrementally. Report related articles without editing
