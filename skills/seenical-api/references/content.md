@@ -27,14 +27,24 @@ execution for compatibility, so omission is not equivalent to `false`.
   follows its Agent only. Never change the shared Agent or local Codex model.
   Use the same App's `seenical.model.list` (Butler's `data` array) for choices.
   Require one exact `{vendor, model}` match among all `type: "chat"` rows.
-  Reject hidden or disabled rows and explicit `enabled: false` or `available: false`.
+  For new choices reject hidden or disabled rows and explicit `enabled: false` or `available: false`.
   Clarify ambiguous names. Never guess IDs, substitute a model or write on inquiry.
   Model and Agent lookups need `agents:read`, plan lookup needs `plans:read`
   and saving needs `plans:write`.
+- **Retired built-in OpenAI models.** Refresh the catalog before running,
+  starting or resuming a schedule, or retrying generation. For a saved plan, its followed Agent
+  or the original retry snapshot, accept a hidden `openai` chat ID only
+  when the unique row has `replacement_model` and that target passes the
+  same App's selection checks above. Show saved → effective ID and confirm
+  billing at the effective model's rate before proceeding. Mention that
+  the unit price may rise. Use current catalog rates, never hardcoded prices.
+  Keep the saved ID unchanged. A new regular Loop defaults to the Agent's effective model.
+  Use the server's current catalog, never local dates, name matching or a
+  custom provider's same-named model. Packaging-only retries are exempt.
 - **Select or switch.** Use direct HTTP per `local-loop.json` only with
   authorization. Include the requested `loop_model` in the initial
   `seenical.plan.create`. If unspecified, omit
-  the field. New regular Seenical Loops pin the Agent's current model by
+  the field. New regular Seenical Loops pin the Agent's effective model by
   default. Stop if asked to pin an OpenClaw model. On `seenical.plan.update`
   send only `task_id`, the chosen
   `loop_model` pair and `expected_plan_revision` copied from the reviewed
