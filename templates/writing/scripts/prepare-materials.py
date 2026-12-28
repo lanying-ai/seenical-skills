@@ -431,6 +431,24 @@ def prepare_github(config, root):
     directories = manifest.get("directories")
     if not isinstance(directories, list) or not directories or len(directories) > 2000:
         raise PreparationError("Invalid material directories. Restore this Skill's directory configuration.")
+    product = module.get("catalog") == "catalog.json"
+    if product:
+        catalog = json.loads(safe_path(root, "materials/catalog.json").read_text(encoding="utf-8"))
+        sid = config["seenical_session_id"]
+        sessions = [s for s in catalog["sessions"] if s["seenical_session_id"] == sid and s["skill_id"] == skill_id(config)]
+        if (catalog.get("schema_version") != 1 or catalog.get("workspace_id") != workspace_id
+                or len(sessions) != 1 or sessions[0]["state"] != "synced"
+                or sessions[0]["chatbot_id"] != config.get("chatbot_id")):
+            raise PreparationError("Verify Agent, workspace and session. Refresh the writing package.")
+        agents = [a for a in catalog["agents"] if a["chatbot_id"] == config["chatbot_id"]
+                  and sid in a["accessible_session_ids"]]
+        if len(agents) != 1 or directories != [{"path": "conversation", "read_only": False}]:
+            raise PreparationError("Invalid Agent scope.")
+        available = {k["embedding_uuid"] for k in catalog["knowledge_bases"] if k["state"] == "synced"}
+        ids = agents[0]["knowledge_base_ids"]
+        if not isinstance(ids, list) or len(ids) > 1999 or not set(ids) <= available:
+            raise PreparationError("Agent libraries not ready.")
+        directories += [{"path": "knowledge-bases/" + uid, "read_only": True} for uid in ids]
     paths, references = set(), []
     for directory in directories:
         relative = directory.get("path") if isinstance(directory, dict) else None
@@ -440,7 +458,8 @@ def prepare_github(config, root):
                         or (re.fullmatch(r"knowledge-bases/[A-Za-z0-9_-]+", relative) and read_only is True))):
             raise PreparationError("Invalid material directory or read-only setting.")
         paths.add(relative)
-        folder = safe_path(partition, relative)
+        base = safe_path(root, "materials") if product and read_only else partition
+        folder = safe_path(base, relative)
         if not folder.exists():
             continue  # Git does not retain empty directories.
         if not folder.is_dir():
@@ -452,7 +471,7 @@ def prepare_github(config, root):
             for name in folders + sorted(files):
                 if name.startswith("."):
                     continue  # Hidden configuration/credentials are not reference material.
-                target = safe_path(partition, (Path(current) / name).relative_to(partition).as_posix())
+                target = safe_path(base, (Path(current) / name).relative_to(base).as_posix())
                 if name in folders:
                     continue
                 if not target.is_file() or target.stat().st_size > MAX_BYTES:

@@ -40,6 +40,36 @@ def _writing_markdown_links(name, content):
 
 
 class WritingTemplateTest(unittest.TestCase):
+    def test_product_workspace_limits_files_to_selected_agent(self):
+        script = runpy.run_path(str(TEMPLATE / 'scripts/prepare-materials.py'))
+        config = dict(skill_id='writing-5', seenical_session_id='triage', chatbot_id='bot')
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            def put(path, value):
+                target = root / path
+                target.parent.mkdir(exist_ok=True, parents=True)
+                target.write_text(json.dumps(value), encoding='utf-8')
+            put('seenical-workspace.json', dict(schema_version=2, workspace_id='test', modules=dict(
+                materials=dict(path='materials', catalog='catalog.json',
+                               partitions={'writing-5': 'writing-5/manifest.json'}))))
+            put('materials/writing-5/manifest.json', dict(config, schema_version=3, workspace_id='test',
+                source='github', directories=[dict(path='conversation', read_only=False)]))
+            put('materials/catalog.json', dict(schema_version=1, workspace_id='test',
+                sessions=[dict(config, state='synced')],
+                agents=[dict(chatbot_id='bot', accessible_session_ids=['triage'], knowledge_base_ids=['11'])],
+                knowledge_bases=[dict(embedding_uuid=uid, state='synced') for uid in ('11', '12')]))
+            put('materials/writing-5/conversation/a/notes.md', 'notes')
+            put('materials/knowledge-bases/11/a/prices.md', 'allowed')
+            put('materials/knowledge-bases/12/b/other.md', 'unrelated')
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                script['prepare_github'](config, root)
+            self.assertIn('notes.md', output.getvalue())
+            self.assertIn('prices.md', output.getvalue())
+            self.assertNotIn('other.md', output.getvalue())
+            with self.assertRaises(script['PreparationError']):
+                script['prepare_github'](dict(config, chatbot_id='other'), root)
+
     def test_site_lookup_uses_packaged_app_without_accessing_materials(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
