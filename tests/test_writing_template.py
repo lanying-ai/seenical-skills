@@ -70,6 +70,42 @@ class WritingTemplateTest(unittest.TestCase):
             with self.assertRaises(script['PreparationError']):
                 script['prepare_github'](dict(config, chatbot_id='other'), root)
 
+            catalog = json.loads((root / 'materials/catalog.json').read_text())
+            catalog['file_sources'] = {'knowledge-bases/11/a/prices.md':dict(source_id='feed',window_start=10,window_end=20)}
+            catalog['agents'][0]['accessible_session_ids'].append('shared')
+            catalog['sessions'].append(dict(chatbot_id='other',seenical_session_id='shared',skill_id='writing-6',state='synced'))
+            put('materials/catalog.json',catalog)
+            metadata = json.loads((root/'seenical-workspace.json').read_text())
+            metadata['modules']['materials']['partitions']['writing-6']='writing-6/manifest.json'
+            put('seenical-workspace.json',metadata)
+            put('materials/writing-6/manifest.json',dict(schema_version=3,workspace_id='test',source='github',
+                skill_id='writing-6',seenical_session_id='shared',directories=[dict(path='conversation',read_only=False)]))
+            put('materials/writing-6/conversation/b/group.md','shared')
+            def read(**opts):
+                buf = io.StringIO()
+                with contextlib.redirect_stdout(buf):
+                    script['prepare_github'](config,root,**opts)
+                return buf.getvalue()
+            self.assertNotIn('group.md',read())
+            self.assertIn('Reference (read-only):', read(session='shared'))
+            self.assertNotIn('notes.md',read(session='shared'))
+            self.assertIn('prices.md', read(source='feed',since=15,until=30))
+            self.assertNotIn('notes.md',read(source='feed'))
+            self.assertNotIn('12',read(list_sources=True))
+            with self.assertRaises(script['PreparationError']):
+                read(since=20)
+            catalog['file_sources']['knowledge-bases/11/a/prices.md']['window_start'] = 20
+            put('materials/catalog.json',catalog)
+            self.assertIn('prices.md', read(since=20,until=21))
+            with self.assertRaises(script['PreparationError']):
+                read(until=20)
+            catalog['agents'][0].update(accessible_session_ids=[],library_only_skills={'writing-5':'triage'})
+            put('materials/catalog.json',catalog)
+            self.assertNotIn('notes.md',read())
+            self.assertIn('prices.md',read())
+            with self.assertRaises(script['PreparationError']):
+                read(session='shared')
+
     def test_site_lookup_uses_packaged_app_without_accessing_materials(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

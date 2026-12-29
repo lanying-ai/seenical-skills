@@ -391,7 +391,7 @@ def prepare(api, config, root):
     return 1 if failed else 0
 
 
-def prepare_github(config, root):
+def prepare_github(config, root, *, session=None, list_sources=False, source=None, since=None, until=None):
     # The user's Git client owns authentication and updating. Never invoke
     # repository scripts/hooks, force checkout, or silently choose another source.
     metadata = json.loads(safe_path(root, "seenical-workspace.json").read_text(encoding="utf-8"))
@@ -414,41 +414,66 @@ def prepare_github(config, root):
            for i, a in enumerate(locations) for b in locations[i + 1:]):
         raise PreparationError("Workspace modules overlap. Restore the checkout's system manifest.")
     module = modules.get("materials", {})
-    expected = skill_id(config) + "/manifest.json"
-    partitions = module.get("partitions")
-    if module.get("path") != "materials" or not isinstance(partitions, dict) or partitions.get(skill_id(config)) != expected:
-        raise PreparationError("This Skill's partition is not synced. Check Console and update the checkout.")
-    partition = safe_path(root, "materials/" + skill_id(config))
-    manifest = json.loads(safe_path(partition, "manifest.json").read_text(encoding="utf-8"))
-    if isinstance(manifest, dict) and manifest.get("schema_version") == 2:
-        raise PreparationError("This repository still uses a file list. Sync it in Seenical, then update the checkout.")
-    if (not isinstance(manifest, dict) or manifest.get("schema_version") != 3 or manifest.get("source") != "github"
-            or manifest.get("workspace_id") != workspace_id
-            or manifest.get("skill_id") != skill_id(config)
-            or manifest.get("seenical_session_id") != config["seenical_session_id"]):
-        raise PreparationError("The GitHub partition does not match this Skill.")
-    # A partition belongs to a conversation; binding a LOOP does not change it.
-    directories = manifest.get("directories")
-    if not isinstance(directories, list) or not directories or len(directories) > 2000:
-        raise PreparationError("Invalid material directories. Restore this Skill's directory configuration.")
     product = module.get("catalog") == "catalog.json"
+    partitions = module.get("partitions")
+    if module.get("path") != "materials" or not isinstance(partitions, dict):
+        raise PreparationError("Invalid materials module.")
+    owner = skill_id(config)
+    sid = config["seenical_session_id"]
+    selected = owner
     if product:
         catalog = json.loads(safe_path(root, "materials/catalog.json").read_text(encoding="utf-8"))
-        sid = config["seenical_session_id"]
-        sessions = [s for s in catalog["sessions"] if s["seenical_session_id"] == sid and s["skill_id"] == skill_id(config)]
         if (catalog.get("schema_version") != 1 or catalog.get("workspace_id") != workspace_id
-                or len(sessions) != 1 or sessions[0]["state"] != "synced"
-                or sessions[0]["chatbot_id"] != config.get("chatbot_id")):
-            raise PreparationError("Verify Agent, workspace and session. Refresh the writing package.")
-        agents = [a for a in catalog["agents"] if a["chatbot_id"] == config["chatbot_id"]
-                  and sid in a["accessible_session_ids"]]
-        if len(agents) != 1 or directories != [{"path": "conversation", "read_only": False}]:
+                or (config.get("workspace_id") and config["workspace_id"] != workspace_id)):
+            raise PreparationError("Verify the workspace and refresh the checkout.")
+        agents = [a for a in catalog["agents"] if a["chatbot_id"] == config.get("chatbot_id")]
+        if len(agents) != 1:
             raise PreparationError("Invalid Agent scope.")
-        available = {k["embedding_uuid"] for k in catalog["knowledge_bases"] if k["state"] == "synced"}
-        ids = agents[0]["knowledge_base_ids"]
-        if not isinstance(ids, list) or len(ids) > 1999 or not set(ids) <= available:
+        agent = agents[0]
+        allowed = agent["accessible_session_ids"]
+        rooms = [s for s in catalog["sessions"] if s["state"] == "synced" and s["seenical_session_id"] in allowed]
+        own = [s for s in rooms if s["seenical_session_id"] == sid and s["skill_id"] == owner
+               and s["chatbot_id"] == agent["chatbot_id"]]
+        if not own and agent.get("library_only_skills", {}).get(owner) == sid:
+            selected = None
+        elif len(own) != 1:
+            raise PreparationError("Verify Agent, workspace and session. Refresh the writing package.")
+        if session is not None:
+            matches = [s for s in rooms if s["seenical_session_id"] == session]
+            if len(matches) != 1 or not re.fullmatch(r"writing-[1-9][0-9]{0,18}", matches[0]["skill_id"]):
+                raise PreparationError("Session unavailable to this Agent.")
+            sid, selected = session, matches[0]["skill_id"]
+        ids = agent["knowledge_base_ids"]
+        libraries = [k for k in catalog["knowledge_bases"] if k["state"] == "synced" and k["embedding_uuid"] in ids]
+        if not isinstance(ids, list) or len(ids) > 1999 or set(ids) != {k["embedding_uuid"] for k in libraries}:
             raise PreparationError("Agent libraries not ready.")
+        if list_sources:
+            print(json.dumps(dict(sessions=rooms, knowledge_bases=libraries,
+                                  synced_at=catalog.get("synced_at")), ensure_ascii=False))
+            return 0
+    elif session is not None or list_sources or source is not None or since is not None or until is not None:
+        raise PreparationError("Filtering requires a product catalog.")
+    partition = safe_path(root, "materials/" + (selected or owner))
+    directories = []
+    if selected:
+        if partitions.get(selected) != selected + "/manifest.json":
+            raise PreparationError("This Skill's partition is not synced. Check Console and update the checkout.")
+        manifest = json.loads(safe_path(partition, "manifest.json").read_text(encoding="utf-8"))
+        if isinstance(manifest, dict) and manifest.get("schema_version") == 2:
+            raise PreparationError("This repository still uses a file list. Sync it in Seenical, then update the checkout.")
+        if (not isinstance(manifest, dict) or manifest.get("schema_version") != 3 or manifest.get("source") != "github"
+                or manifest.get("workspace_id") != workspace_id or manifest.get("skill_id") != selected
+                or manifest.get("seenical_session_id") != sid):
+            raise PreparationError("The GitHub partition does not match this Skill.")
+        directories = manifest.get("directories")
+        if (not isinstance(directories, list) or not directories or len(directories) > 2000 or
+                (product and directories != [{"path": "conversation", "read_only": False}])):
+            raise PreparationError("Invalid material directories. Restore this Skill's directory configuration.")
+    if product:
         directories += [{"path": "knowledge-bases/" + uid, "read_only": True} for uid in ids]
+    filtered = source is not None or since is not None or until is not None
+    if filtered and (session is not None or (since is not None and until is not None and since >= until)):
+        raise PreparationError("Select a session or a valid source/time range separately.")
     paths, references = set(), []
     for directory in directories:
         relative = directory.get("path") if isinstance(directory, dict) else None
@@ -458,6 +483,8 @@ def prepare_github(config, root):
                         or (re.fullmatch(r"knowledge-bases/[A-Za-z0-9_-]+", relative) and read_only is True))):
             raise PreparationError("Invalid material directory or read-only setting.")
         paths.add(relative)
+        if (filtered and not read_only) or (session is not None and read_only):
+            continue
         base = safe_path(root, "materials") if product and read_only else partition
         folder = safe_path(base, relative)
         if not folder.exists():
@@ -476,12 +503,27 @@ def prepare_github(config, root):
                     continue
                 if not target.is_file() or target.stat().st_size > MAX_BYTES:
                     raise PreparationError("Invalid or oversized material file: " + str(target))
-                references.append((target, read_only))
+                if filtered:
+                    record = catalog.get("file_sources", {}).get(target.relative_to(base).as_posix(), {})
+                    if source is not None and record.get("source_id") != source:
+                        continue
+                    if since is not None or until is not None:
+                        start, end = record.get("window_start"), record.get("window_end")
+                        if type(start) is not int or type(end) is not int or end < start:
+                            continue
+                        # A per-fetch batch has start == end and represents a single instant.
+                        if since is not None and max(end, start + 1) <= since:
+                            continue
+                        if until is not None and start >= until:
+                            continue
+                references.append((target, read_only or selected != owner))
                 if len(references) > 2000:
                     raise PreparationError("Too many material files in this Skill's directories.")
-    if "conversation" not in paths:
+    if selected and "conversation" not in paths:
         raise PreparationError("Missing conversation material directory configuration.")
-    print("Material directories:", partition / "manifest.json")
+    if (filtered or session is not None) and not references:
+        raise PreparationError("No matching local references. Check permissions, archive coverage and sync status.")
+    print("Material directories:", partition / "manifest.json" if selected else root / "materials/catalog.json")
     show_references(references)
     print("Using {} local reference files; server indexing status is not required.".format(len(references)))
     print("Reusing the explicitly selected local GitHub workspace. Only update when the user asks; "
@@ -506,6 +548,11 @@ def configured_api(skill_root, config):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workspace", help="Override the stable per-Skill directory under ~/.seenical/materials")
+    parser.add_argument("--list-sources", action="store_true", help="List authorized sessions and libraries only")
+    parser.add_argument("--session", help="Select one authorized conversation")
+    parser.add_argument("--source-id", help="Filter archived files by source ID")
+    parser.add_argument("--since", type=int, help="Archive window start, UTC Unix seconds")
+    parser.add_argument("--until", type=int, help="Exclusive archive window end, UTC Unix seconds")
     parser.add_argument("--local-repository", action="store_true",
                         help="Use an explicitly selected local GitHub workspace without downloading")
     parser.add_argument("--refresh", action="store_true",
@@ -513,6 +560,9 @@ def main():
     parser.add_argument("--list-sites", action="store_true",
                         help="List the current App's sites and deployment status without accessing materials")
     args = parser.parse_args()
+    filtering = any(v is not None for v in (args.session, args.source_id, args.since, args.until))
+    if (args.list_sources or filtering) and (not args.local_repository or (args.list_sources and filtering)):
+        raise PreparationError("Use --local-repository and list sources separately from filtering.")
     if args.local_repository and args.refresh:
         raise PreparationError("--refresh cannot be combined with --local-repository. "
                                "Update the checkout only through user-authorized Git operations.")
@@ -530,9 +580,11 @@ def main():
     root = (Path(args.workspace).expanduser() if args.workspace else default_workspace(config)).absolute()
     if any(path.is_symlink() for path in (root, *root.parents)):
         raise PreparationError("Choose a workspace without symlink parents.")
-    print("Workspace:", root)
+    if not args.list_sources:
+        print("Workspace:", root)
     if args.local_repository:
-        return prepare_github(config, root)
+        return prepare_github(config, root, session=args.session, list_sources=args.list_sources,
+                              source=args.source_id, since=args.since, until=args.until)
     print("Material directories:", root / "manifest.json")
     if not args.refresh:
         reused = reuse_local(config, root)
