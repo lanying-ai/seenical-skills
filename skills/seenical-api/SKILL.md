@@ -97,6 +97,14 @@ Console 下载包使用本技能的 `scripts/seenical-request.sh`。直接使用
 
 ## Choosing a tool
 
+In a hosted Seenical Agent conversation, knowledge queries are limited to
+libraries attached to that Agent. Use `seenical.knowledge.list` to check
+the current scope before choosing a library. An empty list says nothing
+about other libraries in the App. If the requested library is missing,
+ask the administrator to attach it. Do not use names from history, another
+Agent or a different API to bypass this limit. Document listings provide
+metadata only. Local Codex using a Token retains its own authorized scope.
+
 In local clients such as Codex, before using `seenical.site.create` or
 `seenical.site.update`, follow the [site write checks](references/sites.md#local-site-writes)
 for repository visibility, language, template upgrades and deployment. This also

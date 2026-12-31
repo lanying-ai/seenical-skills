@@ -4,7 +4,7 @@
     {
       "tool_id": "seenical.knowledge.list", "version": 1,
       "function_name": "seenical_knowledge_list", "title": "查看知识库",
-      "description": "List knowledge bases in the current App. Use the returned embedding_name for later operations.",
+      "description": "List accessible knowledge bases. Hosted Agents see only attached libraries. Use a returned embedding_name for document and task queries.",
       "risk": "read",
       "parameters": {"type": "object", "properties": {}, "additionalProperties": false},
       "request": {"method": "GET", "path": "/app/list_embeddings", "arguments": "query"},
@@ -13,7 +13,7 @@
     {
       "tool_id": "seenical.knowledge.documents.list", "version": 1,
       "function_name": "seenical_knowledge_documents_list", "title": "查看知识库文档",
-      "description": "List one page of documents in a knowledge base using inclusive start and end indexes.",
+      "description": "List document metadata in an accessible knowledge base using inclusive start and end indexes. This does not read document contents.",
       "risk": "read",
       "parameters": {"type": "object", "properties": {
         "embedding_name": {"type": "string", "description": "Existing knowledge-base name."},
